@@ -350,3 +350,48 @@ button:focus-visible, input:focus-visible { outline: 4px solid var(--accent-soft
   .guide-program-list { grid-template-columns: minmax(0, 1fr); }
   .guide-program-card { min-height: auto; }
 }
+
+
+/* TV-distance readability and lower-cost focus rendering. */
+@media (min-width: 1501px) {
+  .topbar { height: 104px; }
+  .workspace { height: calc(100% - 104px); grid-template-columns: 170px minmax(0, 1fr); }
+  .brand { font-size: 30px; }
+  .brand-mark { width: 56px; height: 56px; font-size: 32px; }
+  .brand-copy small { font-size: 16px; }
+  .connection { font-size: 20px; }
+  .search-wrap { width: 420px; height: 60px; }
+  .search-wrap input { font-size: 22px; }
+  .settings-button { height: 60px; font-size: 22px; }
+  .rail-item { min-height: 76px; font-size: 17px; }
+  .rail-icon { font-size: 28px; }
+  .library h1 { font-size: 46px; }
+  .eyebrow { font-size: 16px; }
+  .channel-count { font-size: 20px; }
+  .subheading { font-size: 22px; }
+  .language-filter-row { min-height: 64px; }
+  .filter-caption { width: 120px; font-size: 16px; }
+  .language-chip, .group-chip { min-height: 56px; padding: 0 24px; border-width: 2px; font-size: 22px; }
+  .groups { min-height: 66px; scroll-behavior: auto; }
+  .channel-list { gap: 16px; scroll-behavior: auto; }
+  .channel-card { height: 142px; min-height: 142px; padding: 0 18px; gap: 18px; content-visibility: auto; contain-intrinsic-size: auto 142px; }
+  .channel-card:hover, .channel-card:focus, .channel-card.selected { transform: none; box-shadow: none; }
+  .logo { width: 96px; height: 96px; font-size: 34px; }
+  .channel-copy strong { display: -webkit-box; font-size: 23px; line-height: 1.25; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .channel-meta { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+  .channel-meta > small { min-width: 0; overflow: hidden; margin-top: 0; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
+  .channel-id { margin-left: 0; }
+  .channel-id small { font-size: 14px; }
+  .channel-id strong { font-size: 19px; }
+  .favorite { position: absolute; top: 8px; left: 12px; margin: 0; font-size: 24px; text-shadow: 0 0 4px #000; }
+  .player-prompt p { font-size: 26px; }
+  .control-button { min-height: 68px; font-size: 24px; }
+  .now-playing { font-size: 28px; }
+  .now-playing-copy small { font-size: 20px; }
+  .dialog-heading h2 { font-size: 38px; }
+  .dialog-copy { font-size: 22px; }
+  .field-label { font-size: 20px; }
+  .field-label + input { height: 68px; font-size: 26px; }
+}
+html { scroll-behavior: auto; }
+.language-chip:focus, .group-chip:focus, .rail-item:focus, .control-button:focus, .settings-button:focus { transform: none; border-color: #ff9877; color: #fff; }
