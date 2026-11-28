@@ -136,7 +136,7 @@
       if (channel.logo) {
         const img = document.createElement('img');
         img.src = channel.logo;
-        img.alt = '';
+        img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
         img.onerror = () => { logo.textContent = channel.title.slice(0, 1).toUpperCase(); };
         logo.append(img);
       } else logo.textContent = channel.title.slice(0, 1).toUpperCase();
@@ -144,7 +144,7 @@
       copy.className = 'channel-copy';
       const title = document.createElement('strong'); title.textContent = channel.title;
       const group = document.createElement('small'); group.textContent = channel.group;
-      copy.append(title, group);
+      const meta = document.createElement('span'); meta.className = 'channel-meta';
       const channelId = document.createElement('span');
       channelId.className = 'channel-id';
       const channelIdLabel = document.createElement('small');
@@ -153,7 +153,8 @@
       channelIdNumber.textContent = channel.id;
       channelId.append(channelIdLabel, channelIdNumber);
       channelId.setAttribute('aria-label', `Channel ID ${channel.id}`);
-      card.append(logo, copy, channelId);
+      meta.append(channelId, group); copy.append(title, meta);
+      card.append(logo, copy);
       if (favorites.has(channel.id)) { const star = document.createElement('span'); star.className = 'favorite'; star.textContent = '★'; card.append(star); }
       card.addEventListener('focus', () => { state.selected = index; });
       card.addEventListener('click', () => play(channel));
@@ -205,7 +206,10 @@
       elements.languages.append(button);
     }
   }
-  function syncRail() { document.querySelectorAll('.rail-item').forEach((item) => item.classList.toggle('selected', item.dataset.group === state.group)); }
+  function syncRail() {
+    const current = state.group !== 'all' ? state.group : (state.language === 'bengali' ? 'bengali' : (state.language === 'all' ? 'all' : ''));
+    document.querySelectorAll('.rail-item').forEach((item) => item.classList.toggle('selected', item.dataset.group === current));
+  }
 
   async function loadChannels() {
     state.loading = true; render(); setConnection(state.auth ? 'Connecting to Jio…' : 'Loading Jio channels…', false);
@@ -810,12 +814,12 @@
   function focusAndReveal(element) {
     if (!element) return false;
     element.focus();
-    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return true;
   }
   function gridColumnCount() {
     const columns = window.getComputedStyle(elements.list).gridTemplateColumns
-      .trim().split(/\\s+/).filter(Boolean).length;
+      .trim().split(/\s+/).filter(Boolean).length;
     return Math.max(1, columns || 1);
   }
   function nearestHorizontalElement(elementsToCheck, sourceElement) {
@@ -828,39 +832,59 @@
       return !best || distance < best.distance ? { element, distance } : best;
     }, null).element;
   }
+  function homeRows() {
+    const pick = (root, selector) => root.hidden ? [] : Array.from(root.querySelectorAll(selector));
+    return [
+      [elements.search, $('settings-open')],
+      pick(elements.languageFilterRow, '.language-chip'),
+      pick(elements.groups, '.group-chip'),
+      pick(elements.list, '.channel-card'),
+      elements.empty.classList.contains('visible') && !$('settings-cta').hidden ? [$('settings-cta')] : []
+    ].filter((row) => row.length);
+  }
+  function moveHome(direction) {
+    const current = document.activeElement;
+    const rail = Array.from(document.querySelectorAll('.rail-item'));
+    const rows = homeRows();
+    const isGrid = (row) => row[0].classList.contains('channel-card');
+    const railIndex = rail.indexOf(current);
+    if (railIndex !== -1) {
+      if (direction === 'ArrowUp' && rail[railIndex - 1]) focusAndReveal(rail[railIndex - 1]);
+      if (direction === 'ArrowDown' && rail[railIndex + 1]) focusAndReveal(rail[railIndex + 1]);
+      if (direction === 'ArrowRight') {
+        const target = rows.find(isGrid) || rows[rows.length - 1];
+        if (target) focusAndReveal(target[0]);
+      }
+      return true;
+    }
+    const rowIndex = rows.findIndex((row) => row.includes(current));
+    if (rowIndex === -1) { focusInitialHomeItem(); return true; }
+    const row = rows[rowIndex], index = row.indexOf(current);
+    const columns = isGrid(row) ? gridColumnCount() : row.length;
+    const enter = (target) => {
+      if (!target) return;
+      const active = target.find((item) => item.classList.contains('language-chip') && item.classList.contains('active'));
+      const candidates = isGrid(target) ? target.slice(0, gridColumnCount()) : target;
+      focusAndReveal(active || nearestHorizontalElement(candidates, current));
+    };
+    if (direction === 'ArrowLeft') focusAndReveal(index % columns ? row[index - 1] : (document.querySelector('.rail-item.selected') || rail[0]));
+    if (direction === 'ArrowRight' && (index + 1) % columns) focusAndReveal(row[index + 1]);
+    if (direction === 'ArrowUp') {
+      if (index >= columns) focusAndReveal(row[index - columns]);
+      else enter(rows[rowIndex - 1]);
+    }
+    if (direction === 'ArrowDown') {
+      if (isGrid(row)) {
+        const lastRowStart = row.length - 1 - (row.length - 1) % columns;
+        focusAndReveal(row[index + columns] || (index < lastRowStart ? row[row.length - 1] : null));
+      } else enter(rows[rowIndex + 1]);
+    }
+    return true;
+  }
   function moveFocus(direction) {
     const current = document.activeElement;
     const vertical = direction === 'ArrowUp' || direction === 'ArrowDown';
-
-    // Keep vertical navigation inside the channel grid. Generic screen-wide
-    // focus geometry can choose a genre chip while scrolling the channel list,
-    // especially when the list itself has been scrolled.
-    if (vertical && current && current.classList && current.classList.contains('channel-card')) {
-      const cards = Array.from(elements.list.querySelectorAll('.channel-card'));
-      const index = cards.indexOf(current);
-      if (index !== -1) {
-        const columns = gridColumnCount();
-        if (direction === 'ArrowUp') {
-          if (index >= columns) return focusAndReveal(cards[index - columns]);
-          // Only the first channel row may navigate upward to the genre row.
-          const genres = Array.from(elements.groups.querySelectorAll('.group-chip'));
-          return focusAndReveal(nearestHorizontalElement(genres, current)) || true;
-        }
-        // At the bottom of the grid, keep focus in the grid rather than
-        // jumping to unrelated controls. Repeated Down presses remain harmless.
-        const below = cards[index + columns];
-        return below ? focusAndReveal(below) : true;
-      }
-    }
-
-    // Down from a genre chip enters the first row of channels, choosing the
-    // tile closest to the chip's horizontal position.
-    if (direction === 'ArrowDown' && current && current.classList && current.classList.contains('group-chip')) {
-      const cards = Array.from(elements.list.querySelectorAll('.channel-card'));
-      const firstRow = cards.slice(0, gridColumnCount());
-      if (firstRow.length) return focusAndReveal(nearestHorizontalElement(firstRow, current));
-    }
-
+    if (!elements.dialog.open && !document.body.classList.contains('playing')) return moveHome(direction);
     const scope = elements.dialog.open ? elements.dialog : (document.body.classList.contains('playing') ? elements.playerView : document);
     const candidates = focusableElements(scope);
     if (!candidates.includes(current)) {
@@ -869,12 +893,10 @@
       return false;
     }
     const currentRect = current.getBoundingClientRect();
-    const currentX = currentRect.left + currentRect.width / 2;
-    const currentY = currentRect.top + currentRect.height / 2;
+    const currentX = currentRect.left + currentRect.width / 2, currentY = currentRect.top + currentRect.height / 2;
     const sign = direction === 'ArrowUp' || direction === 'ArrowLeft' ? -1 : 1;
     const options = candidates.filter((element) => element !== current).map((element) => {
-      const rect = element.getBoundingClientRect();
-      const x = rect.left + rect.width / 2; const y = rect.top + rect.height / 2;
+      const rect = element.getBoundingClientRect(), x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
       const main = vertical ? (y - currentY) * sign : (x - currentX) * sign;
       const cross = vertical ? Math.abs(x - currentX) : Math.abs(y - currentY);
       const tolerance = vertical ? 0 : Math.max(24, Math.min(80, Math.min(currentRect.height, rect.height) * 0.55));
@@ -882,8 +904,7 @@
     }).filter((candidate) => candidate.main > 1 && (vertical || candidate.cross <= candidate.tolerance));
     options.sort((a, b) => a.main - b.main || a.cross - b.cross);
     const next = options[0] && options[0].element;
-    if (!next) return false;
-    return focusAndReveal(next);
+    return next ? focusAndReveal(next) : false;
   }
   function focusInitialHomeItem() {
     const preferred = Array.from(elements.languages.querySelectorAll('button')).find((button) => button.dataset.language === state.language);
@@ -904,7 +925,12 @@
   $('settings-close').addEventListener('click', () => elements.dialog.close());
   $('settings-done').addEventListener('click', () => elements.dialog.close());
   $('settings-cta').addEventListener('click', () => { if (state.channels.length) openSettings(); else loadChannels(); });
-  document.querySelectorAll('.rail-item').forEach((button) => button.addEventListener('click', () => { state.group = button.dataset.group; syncRail(); render(); button.focus(); }));
+  document.querySelectorAll('.rail-item').forEach((button) => button.addEventListener('click', () => {
+    const list = button.dataset.group;
+    if (list === 'favorites') state.group = 'favorites';
+    else { state.group = 'all'; state.language = list; localStorage.setItem(LANGUAGE_KEY, list); elements.search.value = ''; }
+    state.selected = -1; render(); button.focus();
+  }));
   elements.search.addEventListener('input', render);
   elements.search.addEventListener('click', activateSearch);
   elements.search.addEventListener('blur', () => {
